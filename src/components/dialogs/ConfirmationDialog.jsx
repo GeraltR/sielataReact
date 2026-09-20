@@ -7,7 +7,13 @@ import DialogTitle from "@mui/material/DialogTitle";
 export default function ConfirmationDialog(props) {
   return (
     <>
-      <Dialog open={props.open} onClose={props.handleClose} disableScrollLock>
+      <Dialog
+        open={props.open}
+        onClose={props.handleClose}
+        disableScrollLock
+        maxWidth={props.maxWidth}
+        sx={props.sx}
+      >
         <DialogTitle id="alert-dialog-title">{props.title}</DialogTitle>
         <DialogContent>
           <DialogContentText id="alert-dialog-description">

@@ -1,37 +1,53 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import axios from "../api/axios";
 import ModalSpinner from "../components/main/ModalSpinner";
-import SimpleSelect from "../components/toform/SimpleSelect";
+import Autocomplete from "@mui/material/Autocomplete";
+import { createFilterOptions } from "@mui/material/Autocomplete";
+import TextField from "@mui/material/TextField";
+import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
 import ResultSearchModelList from "./special/ResultSearchModelList";
 import ConfirmationDialog from "../components/dialogs/ConfirmationDialog";
+import GrandPrixDialog from "../components/dialogs/GrandPrixDialog";
+import CheckboxLink from "../components/main/CheckboxLink";
 import DiplomaComponentWrapper from "./print/DiplomaComponentWrapper";
+
+const prixFilterOptions = createFilterOptions({
+  matchFrom: "any",
+  stringify: (option) => option.prix_name,
+});
 
 function GrandPrixes() {
   const [loading, setLoading] = useState(false);
   const [prixes, setPrixes] = useState([]);
   const [selectedPrixes, setSelectedPrixes] = useState(0);
+  const [activeOnly, setActiveOnly] = useState(false);
   const [listModels, setListModels] = useState([]);
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [selectedModel, setSelectedModel] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [grandPrixModel, setGrandPrixModel] = useState({});
-  const [lastKeyTyping, setLastKeyTyping] = useState("");
-  const [memberKeyTyping, setMemberKeyTyping] = useState("");
   const [listResultGrandPrixes, setListResultGrandPrixes] = useState([]);
   const [openConfirmationDialog, setOpenConfirmationDialog] = useState({
     prix: [],
     opening: false,
   });
+  const [prixDialog, setPrixDialog] = useState({ open: false, isEdit: false, prix: null });
+  const [deletePrixDialog, setDeletePrixDialog] = useState({ opening: false, prix: null });
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "error" });
   const [years, setYears] = useState([]);
   const [selectedYear, setSelectedYear] = useState(null);
 
   const isPastYear = years.length > 0 && selectedYear !== null && selectedYear !== years[0];
 
-  const getPrixes = async () => {
+  const getPrixes = async (onlyActive = activeOnly) => {
     try {
-      const { data } = await axios.get(`/api/listgrandprixes/0`);
+      const { data } = await axios.get(`/api/listgrandprixes/${onlyActive ? 1 : 0}`);
       setPrixes(data.prixes);
-      setSelectedPrixes(data.prixes[0].id);
-    } catch (error) {
+      setSelectedPrixes((current) =>
+        data.prixes.some((p) => p.id === current) ? current : data.prixes[0]?.id ?? 0
+      );
+    } catch {
       console.log("Error geting prixes");
     }
   };
@@ -40,7 +56,7 @@ function GrandPrixes() {
     try {
       const { data } = await axios.get(`/api/resultgrandprixes/0`);
       setListResultGrandPrixes(data.grandprixes);
-    } catch (error) {
+    } catch {
       console.log("Error reading list of Grand Prixes");
     }
   };
@@ -50,7 +66,7 @@ function GrandPrixes() {
     try {
       const { data } = await axios.get(`/api/pastresultgrandprixes/0/${year}`);
       setListResultGrandPrixes(data.grandprixes ?? []);
-    } catch (error) {
+    } catch {
       console.log("Error loading past grand prixes");
       setListResultGrandPrixes([]);
     }
@@ -66,7 +82,7 @@ function GrandPrixes() {
       if (data.status === 200) {
         setListModels(data.models);
       }
-    } catch (error) {
+    } catch {
       console.log("Error geting list model to do prixes");
     }
   };
@@ -77,7 +93,7 @@ function GrandPrixes() {
         const { data } = await axios.get("/api/grandprixyears");
         setYears(data.years);
         setSelectedYear(data.years[0]);
-      } catch (error) {
+      } catch {
         console.log("Error loading years");
       }
     };
@@ -90,11 +106,19 @@ function GrandPrixes() {
       getPrixes();
       getResulListPrixes();
     }
-    if (lastKeyTyping === memberKeyTyping) {
-      getListModels(lastKeyTyping);
-      setLastKeyTyping("");
+  }, []);
+
+  // Debounced model search: wait for a pause in typing before hitting the
+  // API, the same way the contestant search (RegisteredModels.jsx) does it,
+  // instead of firing a request per keystroke.
+  useEffect(() => {
+    if (!searchQuery) {
+      setListModels([]);
+      return;
     }
-  }, [lastKeyTyping, memberKeyTyping]);
+    const timer = setTimeout(() => getListModels(searchQuery), 800);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   useLayoutEffect(() => {
     setLoading(false);
@@ -110,10 +134,16 @@ function GrandPrixes() {
     }
   };
 
-  const handleCheckGrandPrix = (e) => {
-    setSelectedPrixes(e.target.value);
+  const handleChangePrixAutocomplete = (event, newValue) => {
+    setSelectedPrixes(newValue?.id ?? 0);
     setSelectedModel("");
     setGrandPrixModel(null);
+  };
+
+  const handleChangeActiveOnly = (e) => {
+    const checked = e.target.checked;
+    setActiveOnly(checked);
+    getPrixes(checked);
   };
 
   const handlePostGrandPrix = async () => {
@@ -124,7 +154,7 @@ function GrandPrixes() {
         setSelectedModel("");
         setGrandPrixModel(null);
         await getResulListPrixes();
-      } catch (error) {
+      } catch {
         console.log("Error post GrandPrix to: " + grandPrixModel);
       }
     } else console.log("Pusto");
@@ -133,12 +163,13 @@ function GrandPrixes() {
 
   const handleOnChange = (e) => {
     setSelectedModel(e.target.value);
-    setLastKeyTyping(e.target.value);
+    setSearchQuery(e.target.value);
   };
 
   const handleAddPrix = (model) => {
     setIsSearchActive(false);
     setSelectedModel(`${model.konkurs}  ${model.nazwa}`);
+    setSearchQuery("");
     const modelGrandPrix = model;
     modelGrandPrix.prixes_id = selectedPrixes;
     setGrandPrixModel(modelGrandPrix);
@@ -160,9 +191,106 @@ function GrandPrixes() {
     setOpenConfirmationDialog({ prix: prix, opening: true });
   };
 
+  // --- Grand prize definitions CRUD (lookup content itself) ---
+
+  const selectedPrixObject = prixes.find((p) => p.id === selectedPrixes) ?? null;
+
+  const handleOpenNewPrix = () => {
+    setPrixDialog({ open: true, isEdit: false, prix: null });
+  };
+
+  const handleOpenEditPrix = () => {
+    if (!selectedPrixObject) return;
+    setPrixDialog({ open: true, isEdit: true, prix: selectedPrixObject });
+  };
+
+  const handleClosePrixDialog = () => {
+    setPrixDialog({ open: false, isEdit: false, prix: null });
+  };
+
+  const handlePrixSaved = async (savedPrix) => {
+    await getPrixes();
+    if (savedPrix?.id) setSelectedPrixes(savedPrix.id);
+  };
+
+  const truncatedPrixName = (name) => {
+    if (!name) return "";
+    return name.length > 20 ? `${name.slice(0, 20)}...` : name;
+  };
+
+  const handleDeleteSelectedPrix = async () => {
+    if (!selectedPrixObject) return;
+
+    if (selectedPrixObject.isActiv) {
+      setSnackbar({
+        open: true,
+        message: "Usunąć można tylko nieaktywne nagrody. Dezaktywuj nagrodę przed usunięciem.",
+        severity: "error",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data } = await axios.get(`/api/grandprixes/${selectedPrixObject.id}/deletable`);
+      setLoading(false);
+      if (!data.deletable) {
+        setSnackbar({
+          open: true,
+          message:
+            data.reason === "used"
+              ? "Ta nagroda była już przyznana i nie można jej usunąć."
+              : "Nie można usunąć tej nagrody.",
+          severity: "error",
+        });
+        return;
+      }
+      setDeletePrixDialog({ opening: true, prix: selectedPrixObject });
+    } catch {
+      setLoading(false);
+      setSnackbar({ open: true, message: "Nie udało się sprawdzić nagrody.", severity: "error" });
+    }
+  };
+
+  const handleDisagreeDeletePrix = () => {
+    setDeletePrixDialog({ opening: false, prix: null });
+  };
+
+  const handleAgreeDeletePrix = async () => {
+    const prix = deletePrixDialog.prix;
+    setDeletePrixDialog({ opening: false, prix: null });
+    setLoading(true);
+    try {
+      await axios.delete(`/api/grandprixes/${prix.id}`);
+      await getPrixes();
+      setSnackbar({ open: true, message: "Nagroda została usunięta.", severity: "success" });
+    } catch (error) {
+      setSnackbar({
+        open: true,
+        message: error.response?.data?.message ?? "Nie udało się usunąć nagrody.",
+        severity: "error",
+      });
+    }
+    setLoading(false);
+  };
+
   return (
     <>
       <ModalSpinner visibled={loading} key="modalSpinnerGrandPrixes" />
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={5000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
       <ConfirmationDialog
         title={"Usuwanie przyznanej nagrody"}
         description={`Czy chesz przyznaną nagrodę: `}
@@ -172,12 +300,34 @@ function GrandPrixes() {
         handleAgree={handleAgreeConfirmationDialog}
         buttonCancel="Anulij"
         buttonOK="Usuń"
+        maxWidth={false}
+        sx={{ "& .MuiDialog-paper": { width: { xs: "92vw", sm: "45vw" } } }}
         key="confirmDialogGrandPrixes"
       ></ConfirmationDialog>
-      <section className="block xl:grid xl:col-span-2 md:grid md:col-span-1 gap-8 p-1 h-max">
-        <div className="xl:flex md:grid w-[100%] xl:w-[100%] md:w-[100%] bg-white bg-opacity-30 rounded-lg shadow-md shadow-gray-200">
-          <div className="grid divide-y xl:m-5 md:m-5 sm:m-0 justify-items-center">
-            <div className="flex items-center gap-4 py-2">
+      <GrandPrixDialog
+        open={prixDialog.open}
+        isEdit={prixDialog.isEdit}
+        prix={prixDialog.prix}
+        handleClose={handleClosePrixDialog}
+        onSaved={handlePrixSaved}
+      />
+      <ConfirmationDialog
+        title={"Usuwanie nagrody"}
+        description={`Czy chcesz usunąć nagrodę: `}
+        deleteName={truncatedPrixName(deletePrixDialog.prix?.prix_name)}
+        open={deletePrixDialog.opening}
+        handleDisagree={handleDisagreeDeletePrix}
+        handleAgree={handleAgreeDeletePrix}
+        buttonCancel="Anuluj"
+        buttonOK="Usuń"
+        maxWidth={false}
+        sx={{ "& .MuiDialog-paper": { width: { xs: "92vw", sm: "45vw" } } }}
+        key="confirmDialogDeletePrix"
+      ></ConfirmationDialog>
+      <div className="p-4 max-w-5xl mx-auto">
+        <div className="w-full bg-white bg-opacity-30 rounded-lg shadow-md shadow-gray-200">
+          <div className="grid divide-y xl:m-5 md:m-5 sm:m-0 p-2">
+            <div className="flex flex-wrap items-center justify-center gap-4 py-2 w-full">
               <h3 className="text-2xl font-medium text-gray-800">
                 Nagrody specjalne
               </h3>
@@ -201,14 +351,63 @@ function GrandPrixes() {
               )}
             </div>
             {!isPastYear && (
-              <div className="w-full max-w-2xl p-5">
+              <div className="w-full p-5">
                 <span className="text-lg font-bold">Wybierz nagrodę:</span>
-                <SimpleSelect
-                  selectedValue={selectedPrixes}
-                  handleChangeValue={handleCheckGrandPrix}
-                  list={prixes}
-                  key="spimpleSelectGrandPrixes"
-                />
+                <div className="mb-2">
+                  <CheckboxLink
+                    name="activeOnly"
+                    description="Szukaj tylko wśród aktywnych"
+                    checked={activeOnly}
+                    onChange={handleChangeActiveOnly}
+                  />
+                </div>
+                <div className="w-full mb-2">
+                  <Autocomplete
+                    className="w-full"
+                    options={prixes}
+                    filterOptions={prixFilterOptions}
+                    getOptionLabel={(option) => option.prix_name ?? ""}
+                    isOptionEqualToValue={(option, value) => option.id === value.id}
+                    value={selectedPrixObject}
+                    onChange={handleChangePrixAutocomplete}
+                    renderOption={(props, option) => (
+                      <li {...props} key={option.id}>
+                        {option.prix_name}
+                        {!option.isActiv && (
+                          <span className="ml-2 text-xs text-gray-400">(nieaktywna)</span>
+                        )}
+                      </li>
+                    )}
+                    renderInput={(params) => (
+                      <TextField {...params} label="Nagroda" placeholder="wpisz część nazwy nagrody" />
+                    )}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2 mb-4">
+                  <button
+                    type="button"
+                    onClick={handleOpenNewPrix}
+                    className="shrink-0 mt-1 bg-gray-100 text-gray-800 hover:bg-gray-200 font-semibold py-3 px-4 border border-gray-600 rounded shadow"
+                  >
+                    Nowa nagroda
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenEditPrix}
+                    disabled={!selectedPrixObject}
+                    className="shrink-0 mt-1 bg-gray-100 text-gray-800 hover:bg-gray-200 font-semibold py-3 px-4 border border-gray-600 rounded shadow disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Edytuj wybraną
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelectedPrix}
+                    disabled={!selectedPrixObject}
+                    className="shrink-0 mt-1 bg-red-400 text-white hover:bg-red-600 font-semibold py-3 px-4 border border-red-600 rounded shadow disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Usuń nagrodę
+                  </button>
+                </div>
                 <label
                   htmlFor="search"
                   className="mb-2 text-sm font-medium text-gray-900 sr-only"
@@ -239,10 +438,9 @@ function GrandPrixes() {
                     className="block w-full p-4 ps-10 text-sm md:text-lg text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="szukaj wg numeru lub nazwy"
                     value={selectedModel}
-                    onChange={(e) => handleOnChange(e)}
-                    onKeyDown={(e) => {
+                    onChange={(e) => {
                       setIsSearchActive(true);
-                      setTimeout(() => setMemberKeyTyping(e.target.value), 1500);
+                      handleOnChange(e);
                     }}
                   />
                   <button
@@ -258,7 +456,7 @@ function GrandPrixes() {
                 )}
               </div>
             )}
-            <div className="w-full overflow-x-auto px-2 md:px-5">
+            <div className="w-full overflow-x-auto px-2 md:px-5 pt-4">
               <table className="table-auto w-full text-xs md:text-lg">
                 <tbody>
                   {listResultGrandPrixes.map((prixe, index) => (
@@ -297,7 +495,7 @@ function GrandPrixes() {
             </div>
           </div>
         </div>
-      </section>
+      </div>
     </>
   );
 }
