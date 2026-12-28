@@ -34,7 +34,15 @@ export const LearnersLayouts = (props) => {
     setOpenConfirmationDialog({ learner: [], opening: false });
     setLoading(true);
     await csrf();
-    await axios.delete("/api/delete_learner/" + learnerId);
+    try {
+      await axios.delete("/api/delete_learner/" + learnerId);
+    } catch (e) {
+      alert(
+        e.response?.status === 403
+          ? "Nie możesz usunąć tego konta. Skontaktuj się z organizatorem."
+          : "Nie udało się usunąć ucznia."
+      );
+    }
     getLearners();
   };
 

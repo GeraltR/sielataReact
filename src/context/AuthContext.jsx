@@ -56,7 +56,7 @@ export const AuthProvider = ({ children }) => {
       else navigate("/");
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
   };
@@ -70,7 +70,7 @@ export const AuthProvider = ({ children }) => {
       navigate("/");
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
   };
@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
       navigate("/");
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
   };
@@ -97,7 +97,7 @@ export const AuthProvider = ({ children }) => {
       navigate("/registeredmodels");
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
   };
@@ -111,7 +111,7 @@ export const AuthProvider = ({ children }) => {
       navigate("/");
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
   };

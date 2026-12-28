@@ -73,7 +73,7 @@ export function RegisterLearnerDialog(props) {
       isntEmail = false;
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
       if (isntEmail) {
         values.email = "";
@@ -92,7 +92,7 @@ export function RegisterLearnerDialog(props) {
       props.getLearners();
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
     setLoading(false);
