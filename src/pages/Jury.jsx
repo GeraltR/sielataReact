@@ -94,20 +94,31 @@ function Jury() {
     setKonkursToProgress(0);
     const step = Math.floor(100 / Object(models).length);
     setSendResults(true);
-    for (let item of models) {
-      let result = {
-        id: item.id,
-        id_jury: user.id,
-        model_id: item.id,
-        user_id: item.user_id,
-        points: item.points == null ? 0 : item.points,
-        flaga: item.flaga == null ? 0 : item.flaga,
-      };
-      await axios.post(`/api/set_points/${user.id}`, JSON.stringify(result));
-      setPositionProgress((prev) => (prev = prev + step));
-      setKonkursToProgress(item.konkurs);
+    try {
+      for (let item of models) {
+        let result = {
+          id: item.id,
+          id_jury: user.id,
+          model_id: item.id,
+          user_id: item.user_id,
+          points: item.points == null ? 0 : item.points,
+          flaga: item.flaga == null ? 0 : item.flaga,
+        };
+        await axios.post(`/api/set_points/${user.id}`, JSON.stringify(result));
+        setPositionProgress((prev) => (prev = prev + step));
+        setKonkursToProgress(item.konkurs);
+      }
+    } catch (e) {
+      alert(
+        e.response?.status === 403
+          ? e.response.data.message
+          : "Nie udało się zapisać punktów. Spróbuj ponownie."
+      );
+      // Show what the server really holds, part of the points may be saved.
+      await getModels4Classes();
+    } finally {
+      setSendResults(false);
     }
-    setSendResults(false);
   };
 
   return (

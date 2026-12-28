@@ -69,8 +69,9 @@ function ListRegisteredModels(props) {
       await axios.delete("/api/delete_model/" + modelId);
       await getModels();
     } catch (e) {
+      if (e.response.status === 403) alert(e.response.data.message);
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
     setLoading(false);
@@ -88,7 +89,7 @@ function ListRegisteredModels(props) {
       setModels({ models: data.data.models, loading: false });
     } catch (e) {
       if (e.response.status != 204) {
-        setErrors(e.response.data.errors);
+        setErrors(e.response.data.errors ?? []);
       }
     }
     setLoading(false);

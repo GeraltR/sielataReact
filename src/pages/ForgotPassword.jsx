@@ -38,6 +38,8 @@ const ForgotPassword = () => {
     } catch (e) {
       if (e.response.status != 204) {
         if (e.response.status === 422) setErrors(e.response.data.errors);
+        if (e.response.status === 429)
+          setErrors({ email: ["Zbyt wiele prób. Spróbuj ponownie za minutę."] });
       }
       setLoading(false);
     }

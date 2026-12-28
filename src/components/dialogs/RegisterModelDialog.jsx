@@ -67,7 +67,7 @@ function RegisterModelDialog(props) {
       } catch (e) {
         if (e.response.status != 204) {
           setLoading(false);
-          setErrors(e.response.data.errors);
+          setErrors(e.response.data.errors ?? { cClassRadioButton: [e.response.data.message] });
         }
       }
     } catch (e) {
