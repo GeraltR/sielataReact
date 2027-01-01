@@ -55,7 +55,9 @@ export const AuthProvider = ({ children }) => {
       else if (currentUser.admin & 1) navigate("/jury");
       else navigate("/");
     } catch (e) {
-      if (e.response.status != 204) {
+      if (e.response.status === 429) {
+        setErrors({ email: ["Zbyt wiele prób logowania. Spróbuj za minutę."] });
+      } else if (e.response.status != 204) {
         setErrors(e.response.data.errors ?? []);
       }
     }
